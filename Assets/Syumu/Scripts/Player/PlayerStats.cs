@@ -15,6 +15,8 @@ namespace Syumu
         public float maxHp = 100f;
         public float maxMp = 100f;
         public float mpRegenPerSec = 9f;
+        [Tooltip("シュムなら倒れたとき縮む。仲間（ピア）なら休むだけ")]
+        public bool isShumu = true;
 
         [Tooltip("倒れたときに戻る場所。worldRootの子にしておくと、世界を戻しても位置がずれない")]
         public Transform checkpoint;
@@ -47,7 +49,7 @@ namespace Syumu
             if (!BarrierActive) Mp = Mathf.Min(maxMp, Mp + mpRegenPerSec * Time.deltaTime);
 
             // 身長5cm → HP全回復
-            if (InputReader.Down(KeyCode.H)) TradeHeightForHp();
+            if (isShumu && controller != null && controller.AcceptsInput && InputReader.Down(KeyCode.H)) TradeHeightForHp();
         }
 
         public bool TrySpendMp(float amount)
@@ -90,6 +92,13 @@ namespace Syumu
 
         public void Die()
         {
+            if (!isShumu)
+            {
+                // 仲間は縮まない。PartyManager が休ませる
+                Hp = maxHp;
+                Died?.Invoke();
+                return;
+            }
             if (SizeSystem.Instance != null) SizeSystem.Instance.ApplyDeathPenalty();
             Hp = maxHp;
             Mp = maxMp;
@@ -100,7 +109,7 @@ namespace Syumu
 
         public void TradeHeightForHp()
         {
-            if (Hp >= maxHp) return;
+            if (!isShumu || Hp >= maxHp) return;
             if (SizeSystem.Instance != null && SizeSystem.Instance.TryTradeForHp()) Hp = maxHp;
         }
     }

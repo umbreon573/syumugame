@@ -1,19 +1,28 @@
+using System;
 using UnityEngine;
 
 namespace Syumu
 {
     /// <summary>
-    /// シュムの移動・走る・ジャンプ。
-    /// 速さ・重力・当たり判定はすべて BodyScale（0.1〜1.2）に合わせるので、
-    /// どの大きさでも操作感は同じ。小さいほど遅いが、体の大きさに対しては速い。
+    /// 操作できるキャラ（シュム・ピア・アクト）の移動・走る・ジャンプ。
+    /// 速さ・重力・当たり判定はすべて BodyScale に合わせるので、どの大きさでも操作感は同じ。
+    /// 小さいほど遅いが、体の大きさに対しては速い。
+    ///
+    /// ・シュム：fixedHeightCm = 0。大きさは SizeSystem（縮む呪い）で決まる
+    /// ・ピア：fixedHeightCm = 120。世界が10倍になると、ピアも10倍になる
     ///
     /// このオブジェクト自体の localScale は 1 のまま。
-    /// 見た目（model）の大きさと CharacterController の寸法を BodyScale から決める。
-    /// 原点は足元に置く。
+    /// 見た目（model）の大きさと CharacterController の寸法を BodyScale から決める。原点は足元。
+    /// worldRoot の子にはしない（世界を戻すときは Rescaled で位置を合わせる）。
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
     {
+        [Header("だれか")]
+        public string displayName = "シュム";
+        [Tooltip("0ならシュム（縮む呪いの身長）。0より大きければ、その身長(cm)のまま変わらない")]
+        public float fixedHeightCm = 0f;
+
         [Header("見た目（FBXモデルをここに入れる）")]
         public Transform model;
 
@@ -37,14 +46,35 @@ namespace Syumu
 
         public Transform cameraTransform;
 
+        /// <summary>プレイヤーが今動かしているキャラか。false なら aiMove などで動く</summary>
+        public bool controlled = true;
+        /// <summary>移動を止める（ボス演出など）。会話中は自動で止まる</summary>
+        public bool inputLocked;
+
+        [NonSerialized] public Vector2 aiMove;      // カメラではなく世界のXZで向きを指定する
+        [NonSerialized] public bool aiRun;
+        [NonSerialized] public bool aiJump;
+
+        /// <summary>だれかに背負われている（ピアがシュムを背負う）。null なら自分で歩く</summary>
+        [NonSerialized] public Transform carriedBy;
+
         public float BodyScale { get; private set; } = 1f;
         public bool IsRunning { get; private set; }
         public bool IsMoving { get; private set; }
-        public bool IsGrounded => cc != null && cc.isGrounded;
+        public bool IsGrounded => cc != null && cc.enabled && cc.isGrounded;
+        public bool IsShumu => fixedHeightCm <= 0f;
         public Vector3 Velocity => velocity;
+        /// <summary>体の高さ（世界ユニット）</summary>
+        public float WorldHeight => baseHeight * BodyScale;
+        public float WorldRadius => baseRadius * BodyScale;
 
-        /// <summary>移動を止める（会話・ボス演出など）</summary>
-        public bool inputLocked;
+        /// <summary>本当の身長(cm)</summary>
+        public double HeightCm => IsShumu
+            ? (SizeSystem.Instance != null ? SizeSystem.Instance.HeightCm : SizeSystem.StartHeightCm)
+            : fixedHeightCm;
+
+        /// <summary>入力を受けつけるか（会話中・背負われ中は受けつけない）</summary>
+        public bool AcceptsInput => controlled && !inputLocked && carriedBy == null && !GameUI.BlocksInput && !GameUI.ClosedThisFrame;
 
         CharacterController cc;
         SyumuAnimator anim;
@@ -64,7 +94,7 @@ namespace Syumu
         {
             if (WorldScaler.Instance != null) WorldScaler.Instance.Rescaled += OnRescaled;
             if (cameraTransform == null && Camera.main != null) cameraTransform = Camera.main.transform;
-            ApplyBodyScale(WorldScaler.Instance != null ? WorldScaler.Instance.BodyScale : 1f);
+            ApplyBodyScale(ComputeBodyScale());
         }
 
         void OnDestroy()
@@ -72,10 +102,22 @@ namespace Syumu
             if (WorldScaler.Instance != null) WorldScaler.Instance.Rescaled -= OnRescaled;
         }
 
+        float ComputeBodyScale()
+        {
+            var scaler = WorldScaler.Instance;
+            if (IsShumu) return scaler != null ? scaler.BodyScale : 1f;
+            double stageFactor = scaler != null ? Math.Pow(10, scaler.Stage) : 1.0;
+            return (float)(fixedHeightCm / SizeSystem.StartHeightCm * stageFactor);
+        }
+
         void OnRescaled(float f)
         {
             velocity *= f;
-            ApplyBodyScale(WorldScaler.Instance.BodyScale);
+            var scaler = WorldScaler.Instance;
+            // 世界を戻す中心（シュム）でなければ、中心から f 倍の場所へ動く
+            if (scaler.player != transform && carriedBy == null)
+                Teleport(scaler.ScaleAroundPlayer(transform.position, f), keepVelocity: true);
+            ApplyBodyScale(ComputeBodyScale());
         }
 
         void ApplyBodyScale(float s)
@@ -96,27 +138,45 @@ namespace Syumu
             var size = SizeSystem.Instance;
             if (size != null && size.IsVanished) return;
 
-            if (WorldScaler.Instance != null) ApplyBodyScale(WorldScaler.Instance.BodyScale);
+            ApplyBodyScale(ComputeBodyScale());
+            if (carriedBy != null) { cc.enabled = false; velocity = Vector3.zero; return; }
+            if (!cc.enabled) cc.enabled = true;
+
             float s = BodyScale;
             float dt = Time.deltaTime;
+            bool input = AcceptsInput;
 
             // ---- 水平の移動 ----
-            Vector2 input = inputLocked ? Vector2.zero : InputReader.Move;
             Vector3 dir = Vector3.zero;
-            if (input.sqrMagnitude > 0.0001f)
+            bool run, jump;
+            if (controlled)
             {
-                Vector3 fwd = Vector3.forward, right = Vector3.right;
-                if (cameraTransform != null)
+                Vector2 move = input ? InputReader.Move : Vector2.zero;
+                if (move.sqrMagnitude > 0.0001f)
                 {
-                    fwd = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
-                    right = Vector3.Cross(Vector3.up, fwd);
+                    Vector3 fwd = Vector3.forward, right = Vector3.right;
+                    if (cameraTransform != null)
+                    {
+                        fwd = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
+                        right = Vector3.Cross(Vector3.up, fwd);
+                    }
+                    dir = fwd * move.y + right * move.x;
                 }
-                dir = (fwd * input.y + right * input.x);
-                if (dir.sqrMagnitude > 1f) dir.Normalize();
+                run = input && InputReader.Run;
+                jump = input && InputReader.JumpDown && !GameUI.ClosedThisFrame;
             }
+            else
+            {
+                bool ai = !inputLocked && !GameUI.BlocksInput;
+                dir = ai ? new Vector3(aiMove.x, 0f, aiMove.y) : Vector3.zero;
+                run = ai && aiRun;
+                jump = ai && aiJump;
+                aiJump = false;
+            }
+            if (dir.sqrMagnitude > 1f) dir.Normalize();
 
             IsMoving = dir.sqrMagnitude > 0.0001f;
-            IsRunning = IsMoving && InputReader.Run && !inputLocked;
+            IsRunning = IsMoving && run;
             float speed = walkSpeed * Mathf.Pow(s, speedScaleExponent) * (IsRunning ? runMultiplier : 1f);
             Vector3 horizontal = dir * speed;
 
@@ -124,16 +184,20 @@ namespace Syumu
             float g = gravity * s;
             bool grounded = cc.isGrounded;
             if (grounded && velocity.y < 0f) velocity.y = -2f * s;
-            if (grounded && !inputLocked && InputReader.JumpDown)
+            if (grounded && jump)
             {
                 velocity.y = Mathf.Sqrt(2f * g * jumpHeight * s);
                 if (anim != null) anim.OneShot(SyumuAnimator.JumpUp, 0.25f);
             }
             velocity.y -= g * dt;
 
-            velocity.x = horizontal.x;
-            velocity.z = horizontal.z;
-            cc.Move(velocity * dt);
+            // はじかれた勢いは少しずつ弱まる
+            Vector3 push = new Vector3(velocity.x, 0f, velocity.z);
+            push = Vector3.MoveTowards(push, Vector3.zero, 8f * s * dt);
+            velocity.x = push.x;
+            velocity.z = push.z;
+
+            cc.Move((horizontal + velocity) * dt);
 
             // ---- 向き ----
             if (IsMoving)
@@ -162,16 +226,28 @@ namespace Syumu
             }
         }
 
-        /// <summary>CharacterControllerを一度止めてワープする</summary>
-        public void Teleport(Vector3 position)
+        void LateUpdate()
         {
-            cc.enabled = false;
-            transform.position = position;
-            velocity = Vector3.zero;
-            cc.enabled = true;
+            // 背負われているときは、背負っている人の背中にくっつく
+            if (carriedBy == null) return;
+            var other = carriedBy.GetComponent<PlayerController>();
+            float h = other != null ? other.WorldHeight : 1f;
+            float r = other != null ? other.WorldRadius : 0.25f;
+            transform.position = carriedBy.position + Vector3.up * h * 0.45f - carriedBy.forward * (r + WorldRadius * 0.6f);
+            transform.rotation = carriedBy.rotation;
         }
 
-        /// <summary>はじかれる（バリアで防いだときなど）</summary>
+        /// <summary>CharacterControllerを一度止めてワープする</summary>
+        public void Teleport(Vector3 position, bool keepVelocity = false)
+        {
+            bool was = cc.enabled;
+            cc.enabled = false;
+            transform.position = position;
+            if (!keepVelocity) velocity = Vector3.zero;
+            cc.enabled = was || carriedBy == null;
+        }
+
+        /// <summary>はじかれる（バリアで防いだとき・羽ばたきの風など）</summary>
         public void Knockback(Vector3 worldImpulse)
         {
             velocity += worldImpulse;

@@ -34,6 +34,8 @@ namespace Syumu
         public float dangerTimeRatio = 0.05f;
 
         [Header("状態（他のスクリプトが切りかえる）")]
+        [Tooltip("縮む呪いにかかっているか。セア村ではリオンに呪いをかけられるまで false")]
+        public bool cursed = true;
         public bool inVillage;       // 村の中は半分の速さ
         public bool inConversation;  // 会話中は止める
         public bool inGap;           // すき間の中は消える身長が変わる
@@ -76,7 +78,7 @@ namespace Syumu
             get
             {
                 float minutes = MinutesFor(speed);
-                if (minutes <= 0f || paused || inConversation || IsVanished) return 0.0;
+                if (!cursed || minutes <= 0f || paused || inConversation || IsVanished) return 0.0;
                 double seconds = minutes * 60.0;
                 double rate = heightCm < DangerCm
                     ? Math.Log(100.0) / (seconds * dangerTimeRatio)   // 1cm→0.1mm

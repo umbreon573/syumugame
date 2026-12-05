@@ -24,98 +24,19 @@ namespace Syumu
         {
             Random.InitState(seed);
 
-            // ---- 常駐のしくみ ----
-            var systems = new GameObject("Systems");
-            var size = systems.AddComponent<SizeSystem>();
-            size.speed = startSpeed;
-            var scaler = systems.AddComponent<WorldScaler>();
-
-            // ---- 世界 ----
-            world = new GameObject("WorldRoot").transform;
-            scaler.worldRoot = world;
-
-            var sun = new GameObject("Sun").AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.shadows = LightShadows.Soft;
-            sun.intensity = 1.1f;
-            sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-            RenderSettings.ambientLight = new Color(0.55f, 0.58f, 0.65f);
-
+            var rig = GameRig.Create(new GameRig.Options
+            {
+                shumuPrefab = syumuModelPrefab,
+                withPia = true,
+                piaJoined = true,
+                speed = startSpeed,
+                cursed = true,
+                shumuStart = Vector3.zero,
+                shumuYaw = 0f,
+                piaStart = new Vector3(-1.2f, 0f, -1.2f),
+            });
+            world = rig.world;
             BuildWorld();
-
-            // ---- シュム ----
-            var checkpoint = new GameObject("Checkpoint").transform;
-            checkpoint.SetParent(world, false);
-            checkpoint.localPosition = new Vector3(0f, 0.05f, 0f);
-
-            var player = BuildPlayer();
-            player.transform.position = checkpoint.position;
-            scaler.player = player.transform;
-            player.GetComponent<PlayerStats>().checkpoint = checkpoint;
-
-            // ---- カメラ ----
-            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
-            var cam = camGo.AddComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.62f, 0.8f, 0.95f);
-            camGo.AddComponent<AudioListener>();
-            var rig = camGo.AddComponent<CameraRig>();
-            rig.target = player;
-            player.cameraTransform = camGo.transform;
-
-            systems.AddComponent<DebugHud>().player = player;
-        }
-
-        // ------------------------------------------------------------
-
-        PlayerController BuildPlayer()
-        {
-            var go = new GameObject("Syumu");
-            go.AddComponent<CharacterController>();
-            go.AddComponent<SyumuAnimator>();
-            go.AddComponent<PlayerStats>();
-            var pc = go.AddComponent<PlayerController>();
-            go.AddComponent<MagicCaster>();
-            go.AddComponent<Barrier>();
-
-            var model = new GameObject("Model").transform;
-            model.SetParent(go.transform, false);
-            pc.model = model;
-
-            if (syumuModelPrefab != null)
-            {
-                var m = Instantiate(syumuModelPrefab, model);
-                m.transform.localPosition = Vector3.zero;
-                m.transform.localRotation = Quaternion.identity;
-                foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
-            }
-            else
-            {
-                BuildPlaceholderSyumu(model);
-            }
-
-            return pc;
-        }
-
-        /// <summary>仮のシュム：120cm（1.2ユニット）。前が分かるように顔と耳と尻尾を付ける</summary>
-        static void BuildPlaceholderSyumu(Transform model)
-        {
-            var fur = Mats.Lit(new Color(0.95f, 0.85f, 0.65f));
-            var dark = Mats.Lit(new Color(0.35f, 0.25f, 0.2f));
-            var robe = Mats.Lit(new Color(0.35f, 0.45f, 0.85f));
-
-            Part(model, PrimitiveType.Capsule, robe, new Vector3(0f, 0.42f, 0f), new Vector3(0.48f, 0.42f, 0.42f));
-            Part(model, PrimitiveType.Sphere, fur, new Vector3(0f, 0.95f, 0f), new Vector3(0.46f, 0.42f, 0.44f));
-            Part(model, PrimitiveType.Sphere, fur, new Vector3(0f, 0.9f, 0.2f), new Vector3(0.2f, 0.15f, 0.16f)); // 口元
-            Part(model, PrimitiveType.Sphere, dark, new Vector3(0f, 0.93f, 0.28f), new Vector3(0.06f, 0.05f, 0.05f)); // 鼻
-            Part(model, PrimitiveType.Sphere, dark, new Vector3(-0.1f, 1.0f, 0.2f), new Vector3(0.05f, 0.07f, 0.04f)); // 目
-            Part(model, PrimitiveType.Sphere, dark, new Vector3(0.1f, 1.0f, 0.2f), new Vector3(0.05f, 0.07f, 0.04f));
-            var earL = Part(model, PrimitiveType.Capsule, fur, new Vector3(-0.15f, 1.2f, -0.02f), new Vector3(0.1f, 0.12f, 0.06f));
-            earL.localRotation = Quaternion.Euler(0f, 0f, 20f);
-            var earR = Part(model, PrimitiveType.Capsule, fur, new Vector3(0.15f, 1.2f, -0.02f), new Vector3(0.1f, 0.12f, 0.06f));
-            earR.localRotation = Quaternion.Euler(0f, 0f, -20f);
-            var tail = Part(model, PrimitiveType.Capsule, fur, new Vector3(0f, 0.35f, -0.3f), new Vector3(0.12f, 0.2f, 0.12f));
-            tail.localRotation = Quaternion.Euler(-50f, 0f, 0f);
         }
 
         // ------------------------------------------------------------
@@ -134,7 +55,6 @@ namespace Syumu
 
             // 地面（200m四方）。見た目だけで、当たり判定は GroundFollower が足元に置く
             Part(world, PrimitiveType.Cube, grass, new Vector3(0f, -0.5f, 0f), new Vector3(200f, 1f, 200f));
-            new GameObject("GroundCollider", typeof(BoxCollider), typeof(GroundFollower));
 
             // セア村の範囲と家
             var zone = Part(world, PrimitiveType.Cube, village, new Vector3(-12f, 2f, 0f), new Vector3(16f, 4f, 16f));

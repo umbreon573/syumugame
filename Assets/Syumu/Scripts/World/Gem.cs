@@ -13,11 +13,17 @@ namespace Syumu
         [Tooltip("拾える距離（シュムの体の高さを1としたとき）")]
         public float pickupRangeBody = 0.6f;
 
-        PlayerController player;
+        PlayerController fallback;
 
-        void Start()
+        /// <summary>今操作しているキャラ（仲間がいなければシーンのプレイヤー）</summary>
+        PlayerController player
         {
-            player = FindFirstObjectByType<PlayerController>();
+            get
+            {
+                if (PartyManager.Instance != null && PartyManager.Instance.Active != null) return PartyManager.Instance.Active;
+                if (fallback == null) fallback = FindFirstObjectByType<PlayerController>();
+                return fallback;
+            }
         }
 
         void Update()

@@ -38,7 +38,7 @@ namespace Syumu
         void Update()
         {
             if (stats == null) return;
-            bool locked = controller != null && controller.inputLocked;
+            bool locked = controller != null && !controller.AcceptsInput;
 
             if (!locked && InputReader.BarrierDown)
             {

@@ -55,7 +55,7 @@ namespace Syumu
         void Update()
         {
             if (SizeSystem.Instance != null && SizeSystem.Instance.IsVanished) return;
-            if (controller != null && controller.inputLocked) return;
+            if (controller != null && !controller.AcceptsInput) return;
             if (stats != null && stats.BarrierActive) return;   // バリア中は魔法を使わない
 
             if (InputReader.FireDown) CastFire();

@@ -34,7 +34,7 @@ namespace Syumu
 
             if (size.IsVanished)
             {
-                if (InputReader.Down(KeyCode.R)) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                if (InputReader.Down(KeyCode.R)) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
                 return;
             }
 
@@ -45,6 +45,12 @@ namespace Syumu
             if (InputReader.Down(KeyCode.PageDown)) size.SetHeight(size.HeightCm * 0.5);
             if (InputReader.Down(KeyCode.PageUp)) size.SetHeight(size.HeightCm * 2.0);
             if (InputReader.Down(KeyCode.F5) && stats != null) stats.Die();
+            // 宝石を1個使って8cm大きくなる
+            if (InputReader.Down(KeyCode.U) && !GameUI.BlocksInput)
+            {
+                if (size.UseGem()) GameUI.Toast("宝石を使った。8cm大きくなった");
+                else GameUI.Toast(size.Gems <= 0 ? "宝石を持っていない" : "これ以上大きくなれない");
+            }
         }
 
         void OnGUI()
@@ -61,7 +67,7 @@ namespace Syumu
             }
 
             GUI.color = new Color(0f, 0f, 0f, 0.45f);
-            GUI.DrawTexture(new Rect(8, 8, 360, showHelp ? 470 : 200), white);
+            GUI.DrawTexture(new Rect(8, 8, 360, showHelp ? 520 : 225), white);
             GUI.color = Color.white;
 
             float y = 14;
@@ -80,6 +86,9 @@ namespace Syumu
             Line($"縮む速さ {mode}{state}");
             if (size.HeightCm < SizeSystem.DangerCm) Line("<color=#ff7070>消えかけ！ 縮みが速い</color>");
             Line($"攻撃の強さ ×{size.AttackMultiplier:0.000}");
+            var party = PartyManager.Instance;
+            string who = party != null && party.Active != null ? party.Active.displayName : "シュム";
+            Line($"操作 {who}   宝石 {size.Gems}個" + (size.cursed ? "" : "   （呪いはまだ）"));
 
             if (stats != null)
             {
@@ -94,7 +103,8 @@ namespace Syumu
                 Line("WASD 移動 / Shift 走る / Space ジャンプ");
                 Line("J火 K水 L雷 / B バリア");
                 Line("右ドラッグ・矢印 カメラ");
-                Line("H 身長5cm→HP全回復");
+                Line("H 身長5cm→HP全回復 / U 宝石を使う");
+                Line("Q 交代 / F 話す / G すき間");
                 Line("F1 縮む速さ / F3 会話中のまね");
                 Line("PageDown 半分 / PageUp 2倍（デバッグ）");
                 Line("F5 倒れる / F2 説明を消す");

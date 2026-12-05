@@ -57,7 +57,7 @@ namespace Syumu
             pitchOffset = Mathf.Clamp(pitchOffset - look.y * pitchSpeed * dt, minPitch - pitchLarge, maxPitch - pitchLarge);
 
             // 本当の身長での小ささ（120cm→0、0.01mm付近→1）
-            double h = SizeSystem.Instance != null ? SizeSystem.Instance.HeightCm : 120.0;
+            double h = target.HeightCm;
             float small = Mathf.Clamp01((float)(System.Math.Log10(120.0 / System.Math.Max(h, 1e-6)) / 5.0));
 
             float pitch = Mathf.Clamp(Mathf.Lerp(pitchLarge, pitchSmall, small) + pitchOffset, minPitch, maxPitch);
@@ -76,7 +76,7 @@ namespace Syumu
             float allowed = maxDist;
             foreach (var hit in hits)
             {
-                if (hit.collider.transform.IsChildOf(target.transform)) continue;
+                if (hit.collider.GetComponentInParent<PlayerController>() != null) continue; // 自分と仲間
                 if (hit.distance <= 0f) continue; // 始めから重なっているものは無視
                 allowed = Mathf.Min(allowed, hit.distance);
             }

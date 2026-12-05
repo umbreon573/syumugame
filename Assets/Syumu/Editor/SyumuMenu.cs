@@ -22,7 +22,8 @@ namespace Syumu.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var go = new GameObject(typeof(T).Name);
-            go.AddComponent<T>();
+            var builder = go.AddComponent<T>();
+            SyumuModelSetup.AssignModels(builder); // モデルを作ってあれば自動で入れる
 
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             EditorSceneManager.SaveScene(scene, path);

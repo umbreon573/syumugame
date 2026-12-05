@@ -80,6 +80,8 @@ namespace Syumu
                 float minutes = MinutesFor(speed);
                 if (!cursed || minutes <= 0f || paused || inConversation || IsVanished) return 0.0;
                 double seconds = minutes * 60.0;
+                // すき間の中：ふつうの速さで150秒ごとに半分（試作6と同じ）。村・消えかけの補正はなし
+                if (inGap) return Math.Log(2.0) / 150.0 * (20.0 / minutes);
                 double rate = heightCm < DangerCm
                     ? Math.Log(100.0) / (seconds * dangerTimeRatio)   // 1cm→0.1mm
                     : Math.Log(StartHeightCm / 10.0) / seconds;       // 120cm→10cm
@@ -127,6 +129,22 @@ namespace Syumu
         {
             AddGem();
             UseGem();
+        }
+
+        /// <summary>宝石を n 個へらす（すき間から出たときの自動使用）</summary>
+        public bool SpendGems(int n)
+        {
+            if (n < 0 || n > Gems) return false;
+            Gems -= n;
+            return true;
+        }
+
+        /// <summary>身長に関係なく消える（宝石なしで、すき間から出たときなど）</summary>
+        public void Vanish()
+        {
+            if (IsVanished) return;
+            IsVanished = true;
+            Vanished?.Invoke();
         }
 
         // ---- 倒れたとき・HP交換 ----

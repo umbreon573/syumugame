@@ -46,6 +46,13 @@ namespace Syumu
 
         public Transform cameraTransform;
 
+        [Header("すき間の中で使う")]
+        [Tooltip("C / 左Ctrl でしゃがめる（すき間の中だけ）")]
+        public bool allowCrouch;
+        [Tooltip("しゃがんだときの速さ（歩きに対して）")]
+        public float crouchMultiplier = 1.5f / 3.6f;
+        [NonSerialized] public float speedMultiplier = 1f;
+
         /// <summary>プレイヤーが今動かしているキャラか。false なら aiMove などで動く</summary>
         public bool controlled = true;
         /// <summary>移動を止める（ボス演出など）。会話中は自動で止まる</summary>
@@ -60,6 +67,7 @@ namespace Syumu
 
         public float BodyScale { get; private set; } = 1f;
         public bool IsRunning { get; private set; }
+        public bool IsCrouching { get; private set; }
         public bool IsMoving { get; private set; }
         public bool IsGrounded => cc != null && cc.enabled && cc.isGrounded;
         public bool IsShumu => fixedHeightCm <= 0f;
@@ -130,7 +138,7 @@ namespace Syumu
             cc.center = new Vector3(0f, h * 0.5f, 0f);
             cc.skinWidth = Mathf.Max(0.00001f, r * 0.1f);
             cc.stepOffset = Mathf.Min(baseStepOffset * s, h * 0.5f);
-            if (model != null) model.localScale = Vector3.one * s;
+            if (model != null) model.localScale = new Vector3(s, IsCrouching ? s * 0.82f : s, s);
         }
 
         void Update()
@@ -175,9 +183,12 @@ namespace Syumu
             }
             if (dir.sqrMagnitude > 1f) dir.Normalize();
 
+            IsCrouching = allowCrouch && input && (InputReader.Held(KeyCode.C) || InputReader.Held(KeyCode.LeftControl));
+            if (IsCrouching) run = false;
             IsMoving = dir.sqrMagnitude > 0.0001f;
             IsRunning = IsMoving && run;
-            float speed = walkSpeed * Mathf.Pow(s, speedScaleExponent) * (IsRunning ? runMultiplier : 1f);
+            float speed = walkSpeed * Mathf.Pow(s, speedScaleExponent) * (IsRunning ? runMultiplier : 1f)
+                          * (IsCrouching ? crouchMultiplier : 1f) * speedMultiplier;
             Vector3 horizontal = dir * speed;
 
             // ---- ジャンプと重力（大きさに比例。どの大きさでも滞空時間は同じ） ----

@@ -28,7 +28,13 @@ namespace Syumu
         [Tooltip("弾や効果を置く親。空なら WorldScaler.worldRoot")]
         public Transform effectParent;
 
+        [Tooltip("すき間の中では火だけ使える（C はしゃがむ）")]
+        public bool onlyFire;
+
         public float LastDamage { get; private set; }
+
+        /// <summary>火の魔法を撃ったとき（すき間の中で、撃つ音として使う）</summary>
+        public static event System.Action<MagicCaster> FireCast;
 
         PlayerStats stats;
         PlayerController controller;
@@ -59,8 +65,8 @@ namespace Syumu
             if (stats != null && stats.BarrierActive) return;   // バリア中は魔法を使わない
 
             if (InputReader.FireDown) CastFire();
-            else if (InputReader.WaterDown) CastWater();
-            else if (InputReader.ThunderDown) CastThunder();
+            else if (!onlyFire && InputReader.WaterDown) CastWater();
+            else if (!onlyFire && InputReader.ThunderDown) CastThunder();
         }
 
         bool Spend(float mp) => stats == null || stats.TrySpendMp(mp);
@@ -86,6 +92,7 @@ namespace Syumu
             var p = go.AddComponent<Projectile>();
             p.Init(dir, fireSpeed * s, firePower * Power, fireLife, 0.09f * s, target);
             LastDamage = firePower * Power;
+            FireCast?.Invoke(this);
         }
 
         public void CastWater()

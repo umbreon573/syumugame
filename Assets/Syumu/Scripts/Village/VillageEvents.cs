@@ -154,7 +154,7 @@ namespace Syumu
 
     /// <summary>
     /// 家の前の床板の、光るすき間（ミクロ・ナノのステージの入口）。
-    /// 中身は「作る順番の4」で作る。今は入口の会話だけ。
+    /// G で GapStage に入る。
     /// </summary>
     public class GapSpot : MonoBehaviour
     {
@@ -163,7 +163,6 @@ namespace Syumu
         public float range = 0.9f;
 
         Material mat;
-        bool talked;
 
         void Start()
         {
@@ -185,18 +184,9 @@ namespace Syumu
             float r = range * transform.lossyScale.x;
             if ((party.shumu.transform.position - transform.position).magnitude > r + party.shumu.WorldHeight) return;
 
-            GameUI.Prompt("G  光るすき間をのぞく");
+            GameUI.Prompt("G  光るすき間に入る");
             if (!InputReader.Down(KeyCode.G)) return;
-
-            var lines = new System.Collections.Generic.List<Line>
-            {
-                new Line("", "床板のすき間から、かすかな光がもれている。"),
-            };
-            if (party.piaJoined && !talked)
-                lines.Add(new Line("ピア", "わたしは入れないから、ここで待ってるね。宝石、ちゃんと持ってる？"));
-            lines.Add(new Line("", "（すき間の中＝ミクロ・ナノの世界は、作る順番の4で作る）"));
-            talked = true;
-            GameUI.Say(lines);
+            if (GapStage.Instance != null) GapStage.Instance.RequestEnter();
         }
     }
 }

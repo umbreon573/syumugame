@@ -190,6 +190,9 @@ namespace Syumu
             spot.transform.SetParent(world, false);
             spot.transform.localPosition = new Vector3(1.85f, 0.03f, -19.65f);
             spot.glow = glow.GetComponent<Renderer>();
+
+            // すき間の中の世界。村から300m離れた場所に、本当の大きさで置く
+            GapStage.Create(world, new Vector3(300f, 0f, 0f), spot.transform);
         }
 
         void BuildNpcs()

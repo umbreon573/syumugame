@@ -34,7 +34,11 @@ namespace Syumu
 
             if (size.IsVanished)
             {
-                if (InputReader.Down(KeyCode.R)) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                if (InputReader.Down(KeyCode.R))
+                {
+                    Progress.Reset();
+                    SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                }
                 return;
             }
 
@@ -96,6 +100,12 @@ namespace Syumu
                 Bar(ref y, stats.BarrierActive ? "MP(バリア)" : "MP", stats.Mp / stats.maxMp, new Color(0.4f, 0.6f, 1f));
             }
             if (caster != null) Line($"最後の魔法の威力 {caster.LastDamage:0.0}");
+            var gap = GapStage.Instance;
+            if (gap != null && gap.Inside)
+            {
+                Line($"かけら {Progress.Tears.Count}/{Progress.TotalTears}   {(gap.InNano ? "ナノ" : "ミクロ")}");
+                if (!string.IsNullOrEmpty(GapStage.Status)) Line(GapStage.Status);
+            }
 
             if (showHelp)
             {
@@ -104,7 +114,7 @@ namespace Syumu
                 Line("J火 K水 L雷 / B バリア");
                 Line("右ドラッグ・矢印 カメラ");
                 Line("H 身長5cm→HP全回復 / U 宝石を使う");
-                Line("Q 交代 / F 話す / G すき間");
+                Line("Q 交代 / F 話す / G すき間・出る / C しゃがむ");
                 Line("F1 縮む速さ / F3 会話中のまね");
                 Line("PageDown 半分 / PageUp 2倍（デバッグ）");
                 Line("F5 倒れる / F2 説明を消す");

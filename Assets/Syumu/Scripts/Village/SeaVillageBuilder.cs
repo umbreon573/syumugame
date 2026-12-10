@@ -45,7 +45,14 @@ namespace Syumu
                 piaYaw = 160f,
             });
             world = rig.world;
-            rig.pia.gameObject.AddComponent<PiaJoinEvent>();
+
+            // クリアしたあとに戻ってきたときは、呪いと仲間になる場面をくり返さない
+            bool revisit = rig.run != null && rig.run.IsCleared(Stages.SeaVillage);
+            if (rig.party.piaJoined)
+                rig.pia.Teleport(rig.shumu.transform.position - rig.shumu.transform.forward * rig.pia.WorldHeight
+                                 + Vector3.right * 0.6f);
+            else
+                rig.pia.gameObject.AddComponent<PiaJoinEvent>();
 
             MakeMaterials();
             BuildGround();
@@ -54,11 +61,15 @@ namespace Syumu
             BuildNpcs();
             var rion = BuildRion();
 
-            var curse = new GameObject("RionCurse").AddComponent<RionCurseEvent>();
-            curse.transform.SetParent(world, false);
-            curse.transform.localPosition = new Vector3(0f, 0f, -36f);
-            curse.rion = rion;
-            curse.piaJoin = rig.pia.GetComponent<PiaJoinEvent>();
+            if (!revisit && !rig.size.cursed)
+            {
+                var curse = new GameObject("RionCurse").AddComponent<RionCurseEvent>();
+                curse.transform.SetParent(world, false);
+                curse.transform.localPosition = new Vector3(0f, 0f, -36f);
+                curse.rion = rion;
+                curse.piaJoin = rig.pia.GetComponent<PiaJoinEvent>();
+            }
+            else rion.gameObject.SetActive(false);
             StartCoroutine(MoveCheckpointAfterCurse(rig.checkpoint));
 
             BuildExitGate(-46f);
@@ -66,7 +77,7 @@ namespace Syumu
             var gem = Shapes.Part(world, PrimitiveType.Cube, Mats.Lit(new Color(0.3f, 0.95f, 0.85f)),
                 new Vector3(-3.6f, 0.25f, -40f), Vector3.one * 0.2f, euler: new Vector3(45, 0, 45));
             gem.name = "Gem";
-            gem.gameObject.AddComponent<Gem>();
+            gem.gameObject.AddComponent<Gem>().id = "sea_gem_exit";
 
             var zone = Shapes.Part(world, PrimitiveType.Cube, Mats.Transparent(new Color(0, 0, 0, 0)),
                 new Vector3(0f, 2f, -21f), new Vector3(12f, 6f, 60f));
@@ -74,11 +85,18 @@ namespace Syumu
             zone.GetComponent<Renderer>().enabled = false;
             zone.gameObject.AddComponent<VillageZone>().villageName = "セア村";
 
-            GameUI.Say(new[]
-            {
-                new Line("", "セア村。ヘクタールの森に、すにゃいむきんぐが出たらしい。"),
-                new Line("", "森へ行く前に、ピアに声をかけよう。"),
-            });
+            if (revisit)
+                GameUI.Say(new[]
+                {
+                    new Line("", "セア村にもどってきた。呪いはまだ解けていない。"),
+                    new Line("", "村の中では、縮むのがゆっくりになる。出口の門から先へ進める。"),
+                });
+            else
+                GameUI.Say(new[]
+                {
+                    new Line("", "セア村。ヘクタールの森に、すにゃいむきんぐが出たらしい。"),
+                    new Line("", "森へ行く前に、ピアに声をかけよう。"),
+                });
         }
 
         System.Collections.IEnumerator MoveCheckpointAfterCurse(Transform cp)

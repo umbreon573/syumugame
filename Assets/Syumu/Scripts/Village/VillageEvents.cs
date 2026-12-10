@@ -134,9 +134,10 @@ namespace Syumu
         }
     }
 
-    /// <summary>村の出口の門。呪いのあとにくぐるとステージクリア</summary>
+    /// <summary>村の出口の門。呪いのあとにくぐるとステージクリア。ここで自動で保存する</summary>
     public class ExitGate : LineTrigger
     {
+        public string stageId = Stages.SeaVillage;
         public string stageName = "セア村";
         public string nextName = "ヘクタールの森";
 
@@ -147,8 +148,12 @@ namespace Syumu
             done = true;
             var size = SizeSystem.Instance;
             string h = size != null ? SizeSystem.FormatHeight(size.HeightCm) : "";
+            bool saved = SaveSystem.ClearStage(stageId);
             GameUI.Panel($"{stageName} クリア",
-                $"いまの身長：{h}　宝石：{(size != null ? size.Gems : 0)}個\n次は {nextName}。（まだ作っていない：作る順番の5）");
+                $"いまの身長：{h}　宝石：{(size != null ? size.Gems : 0)}個\n"
+                + (saved ? "自動で保存した。" : "保存できなかった。")
+                + $"\n次は {nextName}。（まだ作っていない：作る順番の5）\nとじるとステージセレクトへ",
+                SceneFlow.GoToStageSelect);
         }
     }
 

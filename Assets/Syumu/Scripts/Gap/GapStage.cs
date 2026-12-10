@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Syumu
 {
-    /// <summary>涙のかけらなど、ステージをまたいで持っていくもの（保存は手順6で作る）</summary>
+    /// <summary>涙のかけらなど、ステージをまたいで持っていくもの（保存は SaveSystem が出し入れする）</summary>
     public static class Progress
     {
         public const int TotalTears = 11;

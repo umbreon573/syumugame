@@ -17,6 +17,8 @@ namespace Syumu
         public PlayerController pia;
         public PartyManager party;
         public CameraRig cameraRig;
+        /// <summary>今のステージの作業用データ（SaveSystem.Run）</summary>
+        public SaveData run;
 
         public struct Options
         {
@@ -99,8 +101,27 @@ namespace Syumu
             rig.party.piaJoined = o.withPia && o.piaJoined;
 
             systems.AddComponent<GameUI>();
+            systems.AddComponent<PauseMenu>();
             systems.AddComponent<DebugHud>().player = rig.shumu;
+
+            ApplySave(rig, o);
             return rig;
+        }
+
+        /// <summary>
+        /// 保存した身長・宝石・呪い・仲間を当てはめる。
+        /// タイトルを通らずにシーンを直接再生したとき（SaveSystem.Data が空）は、シーンの設定のまま。
+        /// </summary>
+        static void ApplySave(GameRig rig, Options o)
+        {
+            rig.run = SaveSystem.BeginStage();
+            if (SaveSystem.Data == null) return;
+            var d = rig.run;
+            rig.size.SetHeight(d.heightCm);
+            rig.size.SetGems(d.gems);
+            if (d.shrinkSpeed >= 0 && d.shrinkSpeed <= (int)ShrinkSpeed.Stop) rig.size.speed = (ShrinkSpeed)d.shrinkSpeed;
+            rig.size.cursed |= d.cursed;
+            rig.party.piaJoined = o.withPia && (o.piaJoined || d.piaJoined);
         }
 
         /// <summary>操作できるキャラを作る。順番が大事（PlayerController より前に Stats と Animator）</summary>

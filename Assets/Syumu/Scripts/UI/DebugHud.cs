@@ -42,6 +42,12 @@ namespace Syumu
                 return;
             }
 
+            // デバッグ：保存を消す
+            if (InputReader.Down(KeyCode.F9))
+            {
+                SaveSystem.Delete();
+                GameUI.Toast("保存データを消した");
+            }
             if (InputReader.Down(KeyCode.F1)) size.speed = (ShrinkSpeed)(((int)size.speed + 1) % 4);
             if (InputReader.Down(KeyCode.F2)) showHelp = !showHelp;
             if (InputReader.Down(KeyCode.F3)) size.inConversation = !size.inConversation;
@@ -71,7 +77,7 @@ namespace Syumu
             }
 
             GUI.color = new Color(0f, 0f, 0f, 0.45f);
-            GUI.DrawTexture(new Rect(8, 8, 360, showHelp ? 520 : 225), white);
+            GUI.DrawTexture(new Rect(8, 8, 360, showHelp ? 544 : 225), white);
             GUI.color = Color.white;
 
             float y = 14;
@@ -118,6 +124,7 @@ namespace Syumu
                 Line("F1 縮む速さ / F3 会話中のまね");
                 Line("PageDown 半分 / PageUp 2倍（デバッグ）");
                 Line("F5 倒れる / F2 説明を消す");
+                Line("Esc ポーズ / F9 保存を消す（デバッグ）");
             }
 
             if (size.IsVanished)

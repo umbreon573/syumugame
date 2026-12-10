@@ -23,7 +23,7 @@ namespace Syumu
         public static GameUI Instance { get; private set; }
 
         /// <summary>会話や画面が開いていて、キャラを動かせない</summary>
-        public static bool BlocksInput => Instance != null && (Instance.lines != null || Instance.panelTitle != null);
+        public static bool BlocksInput => PauseMenu.IsOpen || (Instance != null && (Instance.lines != null || Instance.panelTitle != null));
         /// <summary>このフレームで会話を閉じた（同じキーでジャンプしないように）</summary>
         public static bool ClosedThisFrame => Instance != null && Instance.closedFrame == Time.frameCount;
 
@@ -140,6 +140,7 @@ namespace Syumu
         void Update()
         {
             if (toastT > 0f) toastT -= Time.deltaTime;
+            if (PauseMenu.IsOpen) return;
 
             if (lines != null)
             {

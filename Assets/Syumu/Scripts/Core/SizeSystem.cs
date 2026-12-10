@@ -115,6 +115,9 @@ namespace Syumu
 
         public void AddGem() => Gems++;
 
+        /// <summary>保存から読んだ宝石の数にする</summary>
+        public void SetGems(int n) => Gems = Mathf.Max(0, n);
+
         /// <summary>宝石を1個使って8cm大きくなる（最大120cm）</summary>
         public bool UseGem()
         {
